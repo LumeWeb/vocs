@@ -151,6 +151,25 @@ cli
   })
 
 cli
+  .command('api', 'Start standalone API server (for split renderStrategy)')
+  .option('--port <port>', 'Port to listen on', { default: 3001 })
+  .option('--host [host]', 'Host to listen on')
+  .action(async (options: { port: number; host?: string | boolean }) => {
+    const config = await Config.resolve({ server: true })
+
+    if (config.renderStrategy !== 'split') {
+      console.warn(
+        '[vocs] Warning: renderStrategy is not "split". The API server will run, but consider setting renderStrategy: "split" and backendUrl in your vocs.config.ts for proper split mode.',
+      )
+    }
+
+    const { start } = await import('./api/server.js')
+    const port = options.port
+    const hostname = options.host ? String(options.host) : '0.0.0.0'
+    start({ port, hostname })
+  })
+
+cli
   .command('twoslash [pattern]', 'Check twoslash blocks for errors [experimental]')
   .option('--lang <lang>', 'Language to check: typescript, rust, or all', { default: 'typescript' })
   .option('--fail-on-error', 'Exit with non-zero code if errors found', { default: true })

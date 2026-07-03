@@ -9,7 +9,7 @@ export function Head() {
   const { path: pathname } = useRouter()
   const { frontmatter } = MdxPageContext.use()
 
-  const { basePath, baseUrl, colorScheme, iconUrl, logoUrl, ogImageUrl, renderStrategy } = config
+  const { basePath, baseUrl, backendUrl, colorScheme, iconUrl, logoUrl, ogImageUrl, renderStrategy } = config
 
   const staticScheme = colorScheme !== 'light dark'
 
@@ -26,7 +26,7 @@ export function Head() {
     if (typeof ogImageUrl === 'function') return ogImageUrl(pathname, { baseUrl })
     if (typeof ogImageUrl === 'string') return ogImageUrl
     if (renderStrategy === 'full-static') return undefined
-    return `${baseUrl ?? ''}/api/og?title=%title&description=%description`
+    return `${backendUrl ?? baseUrl ?? ''}/api/og?title=%title&description=%description`
   })()
 
   const ogImage = ogImageTemplate

@@ -41,7 +41,11 @@ export async function fetchMarkdown(url: URL, assetPath: string, cookie?: string
   } catch {}
 
   // Fall back to HTTP fetch, forwarding cookies for auth-protected deployments.
-  const assetUrl = new URL(assetPath, url.origin)
+  // Use the server's actual listening port rather than url.origin (Host header),
+  // which may differ when behind a proxy or port mapping.
+  const port = (globalThis as Record<string, unknown>).__VOCS_SERVER_PORT ?? process.env['PORT'] ?? url.port
+  const baseUrl = port ? `http://localhost:${port}` : url.origin
+  const assetUrl = new URL(assetPath, baseUrl)
   const headers: HeadersInit = {}
   if (cookie) headers['cookie'] = cookie
   const response = await globalThis.fetch(assetUrl, { headers })

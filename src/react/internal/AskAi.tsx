@@ -16,7 +16,7 @@ export function AskAi(props: AskAi.Props) {
   const { className } = props
 
   const { path } = useRouter()
-  const { mcp } = useConfig()
+  const { mcp, backendUrl } = useConfig()
 
   const [menuOpen, setMenuOpen] = React.useState(false)
   const [copied, setCopied] = React.useState(false)
@@ -100,8 +100,8 @@ export function AskAi(props: AskAi.Props) {
 
   const mcpUrl = React.useMemo(() => {
     if (typeof window === 'undefined') return ''
-    return `${window.location.origin}/api/mcp`
-  }, [])
+    return `${backendUrl ?? window.location.origin}/api/mcp`
+  }, [backendUrl])
 
   return (
     <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>

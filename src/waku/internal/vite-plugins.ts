@@ -218,7 +218,7 @@ export default adapter(
     middlewareModules: middlewareModules(
       import.meta.glob(${JSON.stringify(middlewareGlob)})
     ),
-    static: ${vocsConfig.renderStrategy === 'full-static'},
+    static: ${vocsConfig.renderStrategy === 'full-static' || vocsConfig.renderStrategy === 'split'},
   },
 );
 `

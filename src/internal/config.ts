@@ -322,6 +322,14 @@ export type Config<partial extends boolean = false> = MaybePartial<
      */
     changelog?: Changelog.Adapter | undefined
     /**
+     * Base URL for the Vocs backend server providing API routes (feedback, MCP, OG images).
+     * When set, client-side API calls point to this origin instead of same-origin.
+     * Useful for deploying the static frontend separately (e.g. on IPFS) from the backend.
+     *
+     * @example "https://api.docs.example.com"
+     */
+    backendUrl?: string | undefined
+    /**
      * The base path the documentation will be deployed at. All assets and pages
      * will be prefixed with this path. This is useful for deploying to GitHub Pages.
      * For example, if you are deploying to `https://example.github.io/foo`, then the
@@ -547,10 +555,13 @@ export type Config<partial extends boolean = false> = MaybePartial<
      * - `full-static`: Full static site generation. Compatible with: Netlify, Vercel.
      * - `partial-static`: Partial static site (static pages; other routes are dynamic).
      * - `dynamic`: Dynamic site (all routes are dynamic).
+     * - `split`: Static frontend + standalone API server. Use with `backendUrl`
+     *   to tell the frontend where to send API requests, and `vocs api` to start
+     *   the API server.
      *
      * @default 'dynamic'
      */
-    renderStrategy: 'full-static' | 'partial-static' | 'dynamic'
+    renderStrategy: 'full-static' | 'partial-static' | 'dynamic' | 'split'
     /**
      * Root directory.
      * @default process.cwd()
@@ -752,6 +763,7 @@ export function define(config: define.Options = {}): Config {
   const {
     accentColor = 'light-dark(black, white)',
     ai: aiOptions,
+    backendUrl: backendUrl_,
     banner,
     basePath = '/',
     cacheDir,
@@ -768,7 +780,7 @@ export function define(config: define.Options = {}): Config {
     openapi,
     outDir = 'dist',
     redirects,
-    renderStrategy = 'dynamic',
+    renderStrategy: renderStrategy_ = 'dynamic',
     rootDir = process.cwd(),
     search,
     sidebar,
@@ -780,6 +792,10 @@ export function define(config: define.Options = {}): Config {
     trailingSlashRedirect = true,
     twoslash,
   } = config
+
+  // Env var override: VOCS_RENDER_STRATEGY takes precedence over config file
+  const renderStrategy =
+    (process.env['VOCS_RENDER_STRATEGY'] as Config['renderStrategy'] | undefined) ?? renderStrategy_
 
   const pagesDir = 'pages'
 
@@ -816,9 +832,19 @@ export function define(config: define.Options = {}): Config {
   // The public config shape differs from the `Retriever.Retriever` accepted on the way in.
   const aiResolved = (aiPublic ? { retriever: aiPublic } : undefined) as AiOptions | undefined
 
+  const backendUrl = (() => {
+    if (!backendUrl_) return undefined
+    let url = backendUrl_.replace(/\/$/, '')
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      url = `https://${url}`
+    }
+    return url
+  })()
+
   return {
     accentColor,
     ai: aiResolved,
+    backendUrl,
     banner: banner
       ? {
           dismissable: true,

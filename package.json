@@ -251,6 +251,16 @@
       "types": "./dist/cli.d.ts",
       "src": "./src/cli.ts",
       "default": "./dist/cli.js"
+    },
+    "./api": {
+      "types": "./dist/api/index.d.ts",
+      "src": "./src/api/index.ts",
+      "default": "./dist/api/index.js"
+    },
+    "./api/*": {
+      "types": "./dist/api/*.d.ts",
+      "src": "./src/api/*",
+      "default": "./dist/api/*.js"
     }
   }
 }

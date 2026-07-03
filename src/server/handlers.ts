@@ -25,6 +25,26 @@ async function loadOgAssets(): Promise<typeof import('./og-assets.js')> {
   return (await load()) as typeof import('./og-assets.js')
 }
 
+type OgAssets = {
+  ImageResponse: typeof import('./og-assets.js').ImageResponse
+  wasm: ArrayBuffer | string
+  font: ArrayBuffer
+  fromDisk: boolean
+}
+
+async function loadOgAssetsForMode(config: Config.Config): Promise<OgAssets> {
+  // Split mode: load from disk (no HTTP server serving static assets)
+  if (config.renderStrategy === 'split') {
+    const { loadOgAssetsFromDisk } = await import('./og-assets-disk.js')
+    const assets = await loadOgAssetsFromDisk()
+    return { ...assets, fromDisk: true }
+  }
+
+  // Default: use Vite glob trampoline (existing behavior, unchanged)
+  const assets = await loadOgAssets()
+  return { ...assets, fromDisk: false }
+}
+
 type Handler = {
   fetch: (request: Request) => Promise<Response>
 }
@@ -32,8 +52,7 @@ type Handler = {
 /**
  * Creates an OG image handler using Takumi's ImageResponse.
  *
- * Automatically resolves config, parses query parameters (`title`, `description`),
- * and renders the provided JSX element as a 1200x630 image.
+ * Automatically resolves config, parses query parameters (`title`, `description`), and renders the provided JSX element as a 1200x630 image.
  *
  * @example
  * ```tsx
@@ -54,12 +73,6 @@ type Handler = {
 export function og(render: (props: og.Props) => React.JSX.Element): Handler {
   return {
     fetch: async (request) => {
-      // Loaded lazily via a Vite glob trampoline (see `loadOgAssets`) so plain
-      // Node/edge consumers of `vocs/server` — e.g. `Handler.openApi` — can
-      // import the namespace without their bundler following the Vite-only
-      // takumi/font asset imports.
-      const { ImageResponse, wasm, font } = await loadOgAssets()
-
       const url = new URL(request.url)
       const config = await Config.resolve({ server: true })
 
@@ -71,8 +84,13 @@ export function og(render: (props: og.Props) => React.JSX.Element): Handler {
 
       const element = render({ config, title, description, logo })
 
-      const wasmUrl = new URL(wasm, url.origin)
-      const module = await fetch(wasmUrl).then((r) => r.arrayBuffer())
+      const { ImageResponse, wasm, font, fromDisk } = await loadOgAssetsForMode(config)
+
+      // Split mode: wasm is already an ArrayBuffer from disk
+      // Default: wasm is a URL string, fetch from own origin (existing behavior)
+      const module = fromDisk
+        ? (wasm as ArrayBuffer)
+        : await fetch(new URL(wasm as string, url.origin)).then((r) => r.arrayBuffer())
 
       try {
         return new ImageResponse(element, {

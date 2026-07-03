@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
@@ -54,14 +55,18 @@ const adapter: typeof import('waku/adapters/node').default = createServerEntryAd
       })
     }
 
-    if (isBuild)
-      app.use(
-        `${config.basePath}*`,
-        serveStatic({
-          root: path.join(config.distDir, DIST_PUBLIC),
-          rewriteRequestPath: (path) => path.slice(config.basePath.length - 1),
-        }),
-      )
+    if (isBuild) {
+      const publicDir = path.join(config.distDir, DIST_PUBLIC)
+      if (fs.existsSync(publicDir)) {
+        app.use(
+          `${config.basePath}*`,
+          serveStatic({
+            root: publicDir,
+            rewriteRequestPath: (path) => path.slice(config.basePath.length - 1),
+          }),
+        )
+      }
+    }
 
     if (bodyLimitOptions !== false)
       app.use(bodyLimit(bodyLimitOptions ?? { maxSize: DEFAULT_BODY_LIMIT_MAX_SIZE }))
@@ -76,7 +81,15 @@ const adapter: typeof import('waku/adapters/node').default = createServerEntryAd
         distDir: config.distDir,
       },
       buildEnhancers: ['waku/adapters/node-build-enhancer'],
-      serve,
+      serve: (serveOptions: Record<string, unknown>) => {
+        const server = serve(serveOptions as Parameters<typeof serve>[0])
+        server.on('listening', () => {
+          const addr = server.address()
+          if (addr && typeof addr === 'object')
+            (globalThis as Record<string, unknown>).__VOCS_SERVER_PORT = (addr as { port: number }).port
+        })
+        return server
+      },
     }
   },
 )
